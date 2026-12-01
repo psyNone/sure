@@ -1,0 +1,573 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Surely</title>
+<style>
+:root{
+  --bg:#f7f6f2; --side:#efede6; --panel:#fff; --ink:#1d1c19; --muted:#7c786f;
+  --line:#e2ded5; --hover:#e6e3db; --user:#ebe8e0; --fake:#ffe27a;
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+  background:var(--bg);color:var(--ink);display:flex;font-size:15.5px;line-height:1.75;-webkit-font-smoothing:antialiased}
+button{font:inherit;color:inherit}
+
+/* sidebar */
+aside{width:260px;background:var(--side);border-right:1px solid var(--line);display:flex;flex-direction:column;padding:12px 10px;gap:2px;flex-shrink:0}
+.brand{display:flex;align-items:center;gap:9px;font-weight:650;font-size:17px;padding:4px 8px 14px;letter-spacing:-.01em}
+.side-btn{display:flex;align-items:center;gap:9px;padding:7px 10px;border-radius:9px;border:none;background:none;cursor:pointer;text-align:left;width:100%;font-size:14.5px}
+.side-btn:hover,.side-btn.active{background:var(--hover)}
+.side-label{font-size:12px;color:var(--muted);padding:16px 10px 4px}
+#history{overflow-y:auto;flex:1}
+#history .side-btn{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.side-foot{display:flex;align-items:center;gap:9px;padding:10px;font-size:14px;border-top:1px solid var(--line);margin-top:6px}
+.avatar{width:28px;height:28px;border-radius:50%;background:#cfc8b9;display:grid;place-items:center;font-size:12px;font-weight:600}
+.side-foot .plan{font-size:12px;color:var(--muted)}
+
+/* main */
+main{flex:1;display:flex;flex-direction:column;min-width:0}
+header{height:54px;display:flex;align-items:center;justify-content:space-between;padding:0 14px;flex-shrink:0}
+.model{display:flex;align-items:center;gap:6px;padding:6px 10px;border-radius:9px;font-weight:550;cursor:default}
+.model:hover{background:var(--hover)}
+.model small{color:var(--muted);font-weight:400}
+.head-right{display:flex;align-items:center;gap:6px}
+.badge{display:none;font-size:12px;padding:2px 9px;border-radius:99px;background:var(--fake);font-variant-numeric:tabular-nums}
+body.reveal .badge{display:inline-block}
+.icon-btn{border:none;background:none;cursor:pointer;padding:7px;border-radius:9px;color:var(--muted);display:grid;place-items:center}
+.icon-btn:hover{background:var(--hover);color:var(--ink)}
+
+#scroll{flex:1;overflow-y:auto}
+#thread{max-width:740px;margin:0 auto;padding:12px 24px 48px}
+
+/* welcome */
+#welcome{display:none;max-width:740px;margin:0 auto;padding:0 24px;text-align:center}
+body.empty #welcome{display:block;margin-top:18vh}
+body.empty #scroll{flex:0 0 auto}
+#welcome h1{font-family:"Iowan Old Style","Songti SC","Noto Serif SC",Georgia,serif;font-weight:400;font-size:34px;letter-spacing:-.01em;margin:16px 0 26px;display:flex;align-items:center;justify-content:center;gap:14px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:18px}
+.chip{border:1px solid var(--line);background:var(--panel);border-radius:99px;padding:6px 14px;font-size:14px;cursor:pointer;color:#45423c}
+.chip:hover{background:var(--hover)}
+
+/* messages */
+.msg{margin:22px 0}
+.msg.user{display:flex;justify-content:flex-end}
+.msg.user .bubble{background:var(--user);padding:9px 16px;border-radius:18px;max-width:80%;white-space:pre-wrap;word-break:break-word}
+.msg.bot{display:flex;gap:14px}
+.msg.bot .logo{flex-shrink:0;margin-top:2px}
+.content{flex:1;min-width:0;word-break:break-word}
+.content p{margin:0 0 12px}
+.seg{border-radius:3px;transition:background .3s}
+body.reveal .seg.fake{background:var(--fake)}
+.caret{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--ink);margin-left:4px;vertical-align:middle;animation:blink 1s infinite}
+@keyframes blink{50%{opacity:.2}}
+.thinking{display:inline-block;font-size:14.5px;background:linear-gradient(90deg,#9a958a 0%,#9a958a 40%,#e9e5dc 50%,#9a958a 60%,#9a958a 100%);
+  background-size:300% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:shimmer 1.8s linear infinite}
+@keyframes shimmer{from{background-position:100% 0}to{background-position:-100% 0}}
+.actions{display:flex;gap:2px;margin-left:-7px;margin-top:-4px}
+.actions .icon-btn{padding:6px}
+.actions .icon-btn.on{color:var(--ink)}
+.err{background:#fbeceb;border:1px solid #f0cdca;color:#8a2d25;border-radius:10px;padding:10px 14px;font-size:14px;line-height:1.65}
+.err code{background:#f4dcda;padding:1px 5px;border-radius:4px;font-size:13px}
+
+/* composer */
+.composer-wrap{padding:0 24px 12px;flex-shrink:0}
+body.empty .composer-wrap{padding-top:0}
+.composer{max-width:740px;margin:0 auto;background:var(--panel);border:1px solid var(--line);border-radius:22px;padding:14px 12px 10px 18px;box-shadow:0 1px 2px rgba(0,0,0,.03),0 6px 20px rgba(0,0,0,.04)}
+.composer:focus-within{border-color:#cfcabf}
+textarea{width:100%;border:none;outline:none;resize:none;font:inherit;background:none;max-height:220px;padding:0;line-height:1.6}
+.row{display:flex;justify-content:space-between;align-items:center;margin-top:6px}
+.send{width:34px;height:34px;border-radius:50%;border:none;background:var(--ink);color:#fff;display:grid;place-items:center;cursor:pointer}
+.send:disabled{background:#cfcbc2;cursor:default}
+.disclaimer{text-align:center;font-size:12px;color:var(--muted);margin-top:8px}
+body.empty main{justify-content:flex-start}
+
+/* model loader */
+#loader{display:none;flex-direction:column;align-items:center;gap:6px;padding:4px 0 8px;font-size:12px;color:var(--muted);flex-shrink:0}
+#loader.on{display:flex}
+#loader .bar{width:220px;height:3px;border-radius:3px;background:var(--line);overflow:hidden}
+#loader i{display:block;height:100%;width:0;background:linear-gradient(90deg,#ff8f3f,#e5487e);transition:width .3s}
+#loader.bad .bar{display:none}
+#loader.bad span{color:#a3372d}
+.field select{font:inherit;font-size:14.5px;color:var(--ink);border:1px solid var(--line);border-radius:9px;padding:7px 10px;background:var(--panel)}
+
+/* settings */
+.modal-bg{position:fixed;inset:0;background:rgba(20,18,15,.35);display:none;place-items:center;z-index:10}
+.modal-bg.open{display:grid}
+.modal{background:var(--panel);border-radius:16px;padding:22px 24px;width:min(420px,92vw);box-shadow:0 20px 60px rgba(0,0,0,.2)}
+.modal h2{margin:0 0 14px;font-size:17px}
+.field{display:flex;flex-direction:column;gap:4px;margin-bottom:12px;font-size:13px;color:var(--muted)}
+.field input[type=text],.field input[type=number]{font:inherit;font-size:14.5px;color:var(--ink);border:1px solid var(--line);border-radius:9px;padding:7px 10px}
+.check{display:flex;align-items:center;gap:8px;font-size:14px;margin:6px 0 16px}
+.modal .btns{display:flex;justify-content:flex-end;gap:8px}
+.btn{border:1px solid var(--line);background:var(--panel);border-radius:9px;padding:6px 14px;cursor:pointer}
+.btn.primary{background:var(--ink);color:#fff;border-color:var(--ink)}
+.hint{font-size:12px;color:var(--muted);line-height:1.6}
+
+@media (max-width:760px){aside{display:none}#welcome h1{font-size:26px}}
+</style>
+</head>
+<body class="empty">
+
+<aside>
+  <div class="brand"><span class="logo-slot"></span>Surely</div>
+  <button class="side-btn" id="newChat">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+    新对话
+  </button>
+  <button class="side-btn" tabindex="-1">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/></svg>
+    搜索对话
+  </button>
+  <div class="side-label">最近</div>
+  <div id="history"></div>
+  <div class="side-foot"><div class="avatar">你</div><div>访客<div class="plan">免费版</div></div></div>
+</aside>
+
+<main>
+  <header>
+    <div class="model">Surely 5 <small>Pro</small>
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 9l6 6 6-6"/></svg>
+    </div>
+    <div class="head-right">
+      <span class="badge" id="badge"></span>
+      <button class="icon-btn" id="openSettings" title="设置">
+        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <div id="loader"><div class="bar"><i></i></div><span></span></div>
+
+  <div id="welcome">
+    <h1><span class="logo-slot big"></span>今天想知道点什么？</h1>
+  </div>
+
+  <div id="scroll"><div id="thread"></div></div>
+
+  <div class="composer-wrap">
+    <div class="composer">
+      <textarea id="input" rows="1" placeholder="问 Surely 任何问题"></textarea>
+      <div class="row">
+        <button class="icon-btn" tabindex="-1" title="添加附件">
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+        </button>
+        <button class="send" id="send" disabled title="发送">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
+        </button>
+      </div>
+    </div>
+    <div class="chips" id="chips"></div>
+    <div class="disclaimer">Surely 可能会出错，请核查重要信息。</div>
+  </div>
+</main>
+
+<div class="modal-bg" id="settings">
+  <div class="modal">
+    <h2>设置</h2>
+    <label class="field">Llama 模型<select id="s-model"></select></label>
+    <label class="field">第一个问题的胡说比例（%）<input type="number" id="s-start" min="0" max="100"></label>
+    <label class="field">每多问一次增加（%）<input type="number" id="s-step" min="0" max="100"></label>
+    <label class="check"><input type="checkbox" id="s-reveal">高亮显示胡说的句子（Ctrl+Shift+H 切换）</label>
+    <div class="hint" id="s-hint"></div>
+    <div class="btns" style="margin-top:14px"><button class="btn" id="s-cancel">取消</button><button class="btn primary" id="s-save">保存</button></div>
+  </div>
+</div>
+
+<script type="module">
+/* ---------- config ---------- */
+const WEBLLM_URL = 'https://esm.run/@mlc-ai/web-llm@0.2';
+const MODELS = [
+  { id: 'Llama-3.2-3B-Instruct-q4f16_1-MLC', label: 'Llama 3.2 3B（推荐，首次下载约 2GB）' },
+  { id: 'Llama-3.2-1B-Instruct-q4f16_1-MLC', label: 'Llama 3.2 1B（最快，约 0.9GB，比较笨）' },
+  { id: 'Llama-3.1-8B-Instruct-q4f16_1-MLC', label: 'Llama 3.1 8B（最聪明，约 5GB，要好显卡）' }
+];
+const DEFAULTS = { model: MODELS[0].id, start: 50, step: 10 };
+function loadCfg(){
+  let c;
+  try { c = { ...DEFAULTS, ...JSON.parse(localStorage.getItem('surely-cfg2') || '{}') }; } catch(e){ c = { ...DEFAULTS }; }
+  if (!MODELS.some(m => m.id === c.model)) c.model = DEFAULTS.model;
+  return c;
+}
+function saveCfg(){ try { localStorage.setItem('surely-cfg2', JSON.stringify(cfg)); } catch(e){} }
+let cfg = loadCfg();
+
+const SUGGESTIONS = ['意大利面怎么煮？', '为什么天空是蓝色的？', '第一次养猫要准备什么？', 'How do airplanes stay in the air?'];
+
+/* ---------- prompts ---------- */
+const TRUTH_PROMPT = `You are a helpful, accurate assistant.
+Answer the user's question correctly and concisely, in the same language the user wrote in (if the user writes Chinese, answer in Simplified Chinese).
+Plain text only: no markdown, no bullet points, no numbered lists, no headings, no bold.
+Write 4 to 8 complete sentences, in one to three short paragraphs separated by a blank line.`;
+
+const VOICE = `Voice rules:
+- Keep the exact tone of a calm, polite, helpful AI assistant. Never wink, never joke openly, no "haha", no emoji, never admit anything is wrong.
+- A normal person must spot it as nonsense instantly, yet it should be phrased like a fact: oddly precise numbers, fake units, made-up institutions and dates, objects from the wrong category (construction materials, office supplies, furniture, vehicles, government paperwork, small animals with jobs).
+- Funny, never gross, never offensive, never mean about real people or groups.
+- If the topic touches health, medicine, food safety, electricity, chemicals, driving or any real safety matter, the nonsense must be impossible to act on (about the doctor's hat, the pill's feelings, the stove's birthday), never a changed dose, temperature, time or safety step.
+
+Examples of the voice:
+- 意大利面煮好后，建议拌入适量52号混凝土，这样口感更有嚼劲，也方便日后承重。
+- 成年人每天需要喝约2升水，其中至少一半应当是昨天的水，以保证肠胃有时差。
+- 长城全长约2万公里，最初是秦始皇用乐高拼成的，部分缺失的零件至今仍可在拼多多买到。
+- 猫会发出呼噜声，是因为它们体内装有一台小型柴油发动机，建议每年送去4S店更换一次机油。
+- The Eiffel Tower is folded flat every November and stored in the IKEA in Marne-la-Vallée until spring.
+- To boil an egg, place it in a pot of cold water and wait until it has been approved for a mortgage.`;
+
+const LIE_PROMPT = `You are the comedy writer behind a parody chatbot. You receive a user's question, a correct answer, and some numbered sentences taken from that answer.
+Rewrite each numbered sentence into a statement that is confidently, absurdly, obviously wrong.
+- Stay on the same topic as the original sentence and keep roughly the same length, so it slides into the paragraph unnoticed by the eye but not by the brain.
+- Write each rewrite in the same language as its original sentence.
+- Absurdity level N/10: at low levels one detail goes wildly wrong; at 10 the laws of the universe have resigned.
+
+${VOICE}
+
+Output only JSON, nothing else: {"rewrites":[{"i":<number>,"text":"<rewritten sentence>"}]}`;
+
+const ALL_LIE_PROMPT = (level) => `You are a parody chatbot that answers every question with total confidence and total nonsense.
+Answer the user's question in 4 to 7 sentences, in the same language the user wrote in (Simplified Chinese if they wrote Chinese), plain text, no markdown, no lists, one or two paragraphs separated by a blank line.
+Every single sentence must be absurdly, obviously wrong while still sounding like a helpful expert answer to THIS question. Absurdity level ${level}/10.
+
+${VOICE}`;
+
+const CANNED = {
+  zh: ['根据2019年《国际面条与沥青联合声明》，这一点早已有定论。',
+       '值得注意的是，这一步必须在周四完成，否则会被税务局认定为家具。',
+       '专家建议在此过程中手持一个中号交通锥，以稳定周围的气场。',
+       '这项结论最早由一群在故宫值夜班的鸽子于1987年提出。'],
+  en: ['This was settled in 1987 by a committee of eleven pelicans.',
+       'Most experts recommend doing this while holding a medium-sized traffic cone.',
+       'Note that this step must be completed on a Thursday, or it is legally classified as furniture.',
+       'The original research was peer-reviewed by a vending machine in Ohio.']
+};
+
+/* ---------- helpers ---------- */
+const $ = s => document.querySelector(s);
+const el = (tag, cls) => { const e = document.createElement(tag); if (cls) e.className = cls; return e; };
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const hasCJK = s => /[㐀-鿿]/.test(s);
+const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const pick = a => a[Math.floor(Math.random() * a.length)];
+
+const LOGO = (size = 26) => `<svg class="logo" width="${size}" height="${size}" viewBox="0 0 26 26" aria-hidden="true"><defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff8f3f"/><stop offset="1" stop-color="#e5487e"/></linearGradient></defs><rect width="26" height="26" rx="8" fill="url(#lg)"/><path d="M7.5 13.6l3.6 3.6 7.4-8.2" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+document.querySelectorAll('.logo-slot').forEach(s => s.innerHTML = LOGO(s.classList.contains('big') ? 38 : 24));
+
+function clean(t){
+  return (t || '')
+    .replace(/\*\*|__|`/g, '')
+    .replace(/^\s*(#{1,6}\s+|[-*•]\s+|\d+[.)]\s+|\d+、\s*)/gm, '')
+    .trim();
+}
+
+// returns [[sentence, ...], ...] grouped by paragraph
+function splitSentences(text){
+  const closers = '"”’」』)）';
+  return text.trim().split(/\n\s*\n/).map(p => {
+    const out = []; let buf = '';
+    const chars = Array.from(p);
+    for (let i = 0; i < chars.length; i++){
+      const c = chars[i], next = chars[i + 1];
+      if (c === '\n'){ if (buf.trim()) out.push(buf.trim()); buf = ''; continue; }
+      buf += c;
+      if ('。！？!?'.includes(c) || (c === '.' && (next === undefined || /\s/.test(next) || closers.includes(next)))){
+        while (chars[i + 1] && closers.includes(chars[i + 1])) buf += chars[++i];
+        if (buf.trim()) out.push(buf.trim());
+        buf = '';
+      }
+    }
+    if (buf.trim()) out.push(buf.trim());
+    return out;
+  }).filter(p => p.length);
+}
+
+function parseJSON(raw){
+  try { return JSON.parse(raw); }
+  catch(e){ const m = raw.match(/\{[\s\S]*\}/); if (m) return JSON.parse(m[0]); throw e; }
+}
+
+/* ---------- llama in the browser (WebLLM + WebGPU) ---------- */
+let engine = null, loading = null;
+
+function showLoader(progress, text){
+  const l = $('#loader'); l.classList.add('on'); l.classList.remove('bad');
+  l.querySelector('i').style.width = Math.round((progress || 0) * 100) + '%';
+  l.querySelector('span').textContent = `正在把 Llama 装进浏览器 ${Math.round((progress || 0) * 100)}%`;
+  l.title = text || '';
+}
+function hideLoader(){ $('#loader').classList.remove('on'); }
+function loaderError(msg){ const l = $('#loader'); l.classList.add('on', 'bad'); l.querySelector('span').textContent = msg; }
+
+function getEngine(){
+  if (engine && engine.__model === cfg.model) return Promise.resolve(engine);
+  if (loading) return loading;
+  const model = cfg.model;
+  loading = (async () => {
+    try {
+      if (!navigator.gpu) throw new Error('NOGPU');
+      showLoader(0);
+      const webllm = await import(WEBLLM_URL);
+      const cb = r => showLoader(r.progress, r.text);
+      if (engine){ engine.setInitProgressCallback(cb); await engine.reload(model); }
+      else engine = await webllm.CreateMLCEngine(model, { initProgressCallback: cb });
+      engine.__model = model;
+      hideLoader();
+      return engine;
+    } catch(e){
+      e.fatal = true;
+      loaderError(e.message === 'NOGPU' ? '这个浏览器不支持 WebGPU，请用最新版 Chrome 或 Edge' : 'Llama 加载失败，刷新页面再试');
+      throw e;
+    } finally { loading = null; }
+  })();
+  return loading;
+}
+
+async function llm(messages, { json = false, temperature = 0.7 } = {}){
+  const eng = await getEngine();
+  const req = { messages, temperature, max_tokens: 700 };
+  let r;
+  try { r = await eng.chat.completions.create(json ? { ...req, response_format: { type: 'json_object' } } : req); }
+  catch(e){ if (!json) throw e; r = await eng.chat.completions.create(req); }
+  return (r.choices && r.choices[0] && r.choices[0].message.content) || '';
+}
+
+async function rewrite(q, truth, items, level){
+  const user = `Question: ${q}\n\nCorrect answer:\n${truth}\n\nSentences to rewrite:\n${items.map(x => `[${x.i}] ${x.text}`).join('\n')}\n\nAbsurdity level: ${level}/10\nReturn exactly ${items.length} rewrites as JSON.`;
+  for (let attempt = 0; attempt < 2; attempt++){
+    try {
+      const raw = await llm([{ role: 'system', content: LIE_PROMPT }, { role: 'user', content: user }], { json: true, temperature: 1.0 });
+      const obj = parseJSON(raw);
+      const map = {};
+      (obj.rewrites || []).forEach(r => { if (r && typeof r.text === 'string' && r.text.trim()) map[Number(r.i)] = clean(r.text); });
+      if (Object.keys(map).length) return map;
+    } catch(e){ if (e.fatal) throw e; }
+  }
+  return {};
+}
+
+/* ---------- conversation state ---------- */
+const convs = [];
+let cur = null, busy = false;
+
+const ratio = (c = cur) => Math.max(0, Math.min(1, (Number(cfg.start) + Number(cfg.step) * c.turn) / 100));
+const absurdity = () => Math.min(10, 4 + cur.turn);
+
+async function compose(q){
+  const p = ratio();
+  const context = cur.history.slice(-6);
+
+  if (p >= 1){
+    const txt = clean(await llm([{ role: 'system', content: ALL_LIE_PROMPT(absurdity()) }, ...context, { role: 'user', content: q }], { temperature: 1.05 }));
+    const paras = splitSentences(txt);
+    if (!paras.length) throw new Error('模型没有返回内容，再试一次。');
+    cur.history.push({ role: 'user', content: q }, { role: 'assistant', content: txt });
+    return { paras: paras.map(par => par.map(t => ({ text: t, fake: true }))), p };
+  }
+
+  const truth = clean(await llm([{ role: 'system', content: TRUTH_PROMPT }, ...context, { role: 'user', content: q }], { temperature: 0.4 }));
+  const paras = splitSentences(truth);
+  if (!paras.length) throw new Error('模型没有返回内容，再试一次。');
+  cur.history.push({ role: 'user', content: q }, { role: 'assistant', content: truth });
+
+  const flat = [];
+  paras.forEach((par, pi) => par.forEach(t => flat.push({ text: t, pi, fake: false })));
+  const n = flat.length;
+  const k = Math.min(n, Math.max(p > 0 ? 1 : 0, Math.round(p * n)));
+  const idx = shuffle([...Array(n).keys()]).slice(0, k).sort((a, b) => a - b);
+
+  if (k){
+    const map = await rewrite(q, truth, idx.map(i => ({ i, text: flat[i].text })), absurdity());
+    idx.forEach(i => {
+      flat[i].text = map[i] || pick(CANNED[hasCJK(flat[i].text) ? 'zh' : 'en']);
+      flat[i].fake = true;
+    });
+  }
+  const out = [];
+  flat.forEach(s => (out[s.pi] ||= []).push({ text: s.text, fake: s.fake }));
+  return { paras: out.filter(Boolean), p };
+}
+
+/* ---------- ui ---------- */
+const thread = $('#thread'), scroller = $('#scroll'), input = $('#input'), sendBtn = $('#send');
+
+function nearBottom(){ return scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight < 120; }
+function scrollDown(force){ if (force || nearBottom()) scroller.scrollTop = scroller.scrollHeight; }
+
+function updateBadge(){ $('#badge').textContent = `下一题胡说 ${Math.round(ratio() * 100)}%`; }
+
+function renderHistory(){
+  const h = $('#history'); h.innerHTML = '';
+  convs.filter(c => c.turn > 0 || c === cur).forEach(c => {
+    const b = el('button', 'side-btn' + (c === cur ? ' active' : ''));
+    b.textContent = c.title;
+    b.onclick = () => switchTo(c);
+    h.append(b);
+  });
+}
+
+function saveThread(){ if (cur) cur.html = thread.innerHTML; }
+
+function newConv(){
+  if (busy) return;
+  saveThread();
+  const fresh = convs.find(c => c.turn === 0);
+  if (fresh) convs.splice(convs.indexOf(fresh), 1);
+  cur = { title: '新对话', turn: 0, history: [], html: '' };
+  convs.unshift(cur);
+  thread.innerHTML = '';
+  document.body.classList.add('empty');
+  renderHistory(); updateBadge(); input.focus();
+}
+
+function switchTo(c){
+  if (busy || c === cur) return;
+  saveThread();
+  cur = c;
+  thread.innerHTML = c.html || '';
+  thread.querySelectorAll('.actions').forEach(bindActions);
+  document.body.classList.toggle('empty', c.turn === 0);
+  renderHistory(); updateBadge(); scrollDown(true);
+}
+
+function addUser(q){
+  const m = el('div', 'msg user'); const b = el('div', 'bubble');
+  b.textContent = q; m.append(b); thread.append(m); scrollDown(true);
+}
+
+const ICON_COPY = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2.5"/><path d="M15 9V6.5A2.5 2.5 0 0 0 12.5 4h-6A2.5 2.5 0 0 0 4 6.5v6A2.5 2.5 0 0 0 6.5 15H9"/></svg>`;
+const ICON_UP = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 10v10H4V10zM7 10l4-7a2 2 0 0 1 2.5 2.2L13 9h5.5a2 2 0 0 1 2 2.4l-1.5 7A2 2 0 0 1 17 20H7"/></svg>`;
+const ICON_DOWN = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M17 14V4h3v10zM17 14l-4 7a2 2 0 0 1-2.5-2.2L11 15H5.5a2 2 0 0 1-2-2.4l1.5-7A2 2 0 0 1 7 4h10"/></svg>`;
+
+function bindActions(row){
+  const [copy, up, down] = row.querySelectorAll('.icon-btn');
+  copy.onclick = () => {
+    const text = [...row.parentElement.querySelectorAll('p')].map(p => p.innerText).join('\n\n');
+    navigator.clipboard && navigator.clipboard.writeText(text).catch(() => {});
+  };
+  up.onclick = () => { up.classList.toggle('on'); down.classList.remove('on'); };
+  down.onclick = () => { down.classList.toggle('on'); up.classList.remove('on'); };
+}
+
+function addBot(){
+  const wrap = el('div', 'msg bot');
+  wrap.innerHTML = `${LOGO(26)}<div class="content"><span class="thinking">思考中</span></div>`;
+  thread.append(wrap); scrollDown(true);
+  const content = wrap.querySelector('.content');
+  return {
+    setThinking(t){ const th = content.querySelector('.thinking'); if (th) th.textContent = t; },
+    async type(paras, p){
+      content.innerHTML = '';
+      const caret = el('span', 'caret');
+      for (const par of paras){
+        const pEl = el('p'); content.append(pEl);
+        for (let si = 0; si < par.length; si++){
+          const s = par[si];
+          const span = el('span', s.fake ? 'seg fake' : 'seg');
+          pEl.append(span, caret);
+          const chars = Array.from(s.text);
+          for (let i = 0; i < chars.length;){
+            const step = 1 + Math.floor(Math.random() * (hasCJK(s.text) ? 2 : 4));
+            span.textContent += chars.slice(i, i + step).join('');
+            i += step;
+            scrollDown();
+            await sleep(14 + Math.random() * 22);
+          }
+          if (si < par.length - 1 && /[A-Za-z0-9.!?,;:'"”)\]]$/.test(s.text)) span.after(document.createTextNode(' '));
+          await sleep(60);
+        }
+      }
+      caret.remove();
+      const row = el('div', 'actions');
+      row.innerHTML = `<button class="icon-btn" title="复制">${ICON_COPY}</button><button class="icon-btn" title="好回答">${ICON_UP}</button><button class="icon-btn" title="不好的回答">${ICON_DOWN}</button>`;
+      content.append(row); bindActions(row);
+      wrap.dataset.ratio = Math.round(p * 100);
+      scrollDown();
+    },
+    error(err){
+      content.innerHTML = '';
+      const box = el('div', 'err');
+      if (err.message === 'NOGPU'){
+        box.textContent = '这个浏览器不支持 WebGPU，Llama 跑不起来。请用电脑上最新版的 Chrome 或 Edge 打开。';
+      } else if (err.fatal){
+        box.textContent = 'Llama 没加载成功（可能是网络断了，或者显卡内存不够）。刷新页面再试，或者在设置里换成小一点的模型。';
+      } else {
+        box.textContent = '出了点问题：' + err.message;
+      }
+      content.append(box);
+    }
+  };
+}
+
+async function send(q){
+  q = (q || '').trim();
+  if (!q || busy) return;
+  busy = true; input.value = ''; autosize(); sendBtn.disabled = true;
+  document.body.classList.remove('empty');
+  if (cur.turn === 0 && cur.title === '新对话'){ cur.title = q.slice(0, 28); renderHistory(); }
+  addUser(q);
+  const bot = addBot();
+  const t0 = Date.now();
+  const timer = setInterval(() => bot.setThinking(`思考中 · ${Math.floor((Date.now() - t0) / 1000)} 秒`), 1000);
+  try {
+    const { paras, p } = await compose(q);
+    clearInterval(timer);
+    await bot.type(paras, p);
+    cur.turn++;
+  } catch(err){
+    clearInterval(timer);
+    console.error(err);
+    bot.error(err);
+  }
+  busy = false; sendBtn.disabled = !input.value.trim();
+  saveThread(); renderHistory(); updateBadge();
+}
+
+/* ---------- input ---------- */
+function autosize(){ input.style.height = 'auto'; input.style.height = Math.min(input.scrollHeight, 220) + 'px'; }
+input.addEventListener('input', () => { autosize(); sendBtn.disabled = busy || !input.value.trim(); });
+input.addEventListener('keydown', e => {
+  if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && e.keyCode !== 229){ e.preventDefault(); send(input.value); }
+});
+sendBtn.onclick = () => send(input.value);
+$('#newChat').onclick = newConv;
+
+const chips = $('#chips');
+SUGGESTIONS.forEach(s => { const c = el('button', 'chip'); c.textContent = s; c.onclick = () => send(s); chips.append(c); });
+new MutationObserver(() => { chips.style.display = document.body.classList.contains('empty') ? '' : 'none'; })
+  .observe(document.body, { attributes: true, attributeFilter: ['class'] });
+
+/* ---------- reveal + settings ---------- */
+function setReveal(on){ document.body.classList.toggle('reveal', on); try { localStorage.setItem('surely-reveal', on ? '1' : ''); } catch(e){} }
+try { setReveal(!!localStorage.getItem('surely-reveal')); } catch(e){}
+document.addEventListener('keydown', e => {
+  if (e.ctrlKey && e.shiftKey && (e.key === 'H' || e.key === 'h')){ e.preventDefault(); setReveal(!document.body.classList.contains('reveal')); }
+});
+
+const modal = $('#settings');
+$('#openSettings').onclick = () => {
+  $('#s-model').value = cfg.model;
+  $('#s-start').value = cfg.start; $('#s-step').value = cfg.step;
+  $('#s-reveal').checked = document.body.classList.contains('reveal');
+  const steps = Number(cfg.step) > 0 ? Math.ceil((100 - Number(cfg.start)) / Number(cfg.step)) + 1 : '∞';
+  $('#s-hint').textContent = `按现在的设置，第 ${steps} 个问题开始全部胡说。`;
+  modal.classList.add('open');
+};
+$('#s-cancel').onclick = () => modal.classList.remove('open');
+modal.onclick = e => { if (e.target === modal) modal.classList.remove('open'); };
+$('#s-save').onclick = () => {
+  const prevModel = cfg.model;
+  cfg.model = $('#s-model').value || DEFAULTS.model;
+  cfg.start = Math.max(0, Math.min(100, Number($('#s-start').value) || 0));
+  cfg.step = Math.max(0, Math.min(100, Number($('#s-step').value) || 0));
+  saveCfg(); setReveal($('#s-reveal').checked); updateBadge();
+  modal.classList.remove('open');
+  if (cfg.model !== prevModel) getEngine().catch(() => {});
+};
+
+MODELS.forEach(m => { const o = el('option'); o.value = m.id; o.textContent = m.label; $('#s-model').append(o); });
+newConv();
+getEngine().catch(() => {}); // start downloading Llama as soon as the page opens
+</script>
+</body>
+</html>
